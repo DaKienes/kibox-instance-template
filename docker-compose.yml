@@ -1,0 +1,61 @@
+services:
+  backend:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8000"
+    env_file: .env.docker
+    mem_limit: 3584m
+    cpus: 1.0
+    volumes:
+      - frontend_dist:/app/frontend/dist
+      # Core (from submodule)
+      - ./core/pyproject.toml:/app/pyproject.toml:ro
+      - ./core/toolbox/core:/app/toolbox/core
+      - ./core/toolbox/main.py:/app/toolbox/main.py
+      - ./core/toolbox/__init__.py:/app/toolbox/__init__.py
+      - ./core/toolbox/modules/__init__.py:/app/toolbox/modules/__init__.py
+      - ./core/toolbox/modules/admin:/app/toolbox/modules/admin
+      - ./core/toolbox/modules/tracker:/app/toolbox/modules/tracker
+      - ./core/toolbox/alembic:/app/toolbox/alembic
+      - ./core/alembic.ini:/app/alembic.ini
+      # Instance modules (add your modules here)
+      - ./toolbox/modules/example:/app/toolbox/modules/example
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+      start_period: 12s
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    hostname: kibox
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - frontend_dist:/usr/share/nginx/html:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  frontend_dist:

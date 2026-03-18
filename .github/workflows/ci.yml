@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  backend:
+    name: Backend (Lint + Test)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout submodules
+        env:
+          GH_TOKEN: ${{ secrets.CORE_TOKEN }}
+        run: |
+          git config --global url."https://${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+
+      - name: Prepare merged toolbox
+        run: |
+          mkdir -p _merged/toolbox/modules
+          cp -r core/toolbox/* _merged/toolbox/
+          cp -r toolbox/modules/* _merged/toolbox/modules/
+          cp core/alembic.ini _merged/
+          cp core/pyproject.toml _merged/
+
+      - name: Install Poetry
+        run: pipx install poetry
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: poetry
+          cache-dependency-path: core/pyproject.toml
+
+      - name: Install dependencies
+        working-directory: _merged
+        run: poetry install --no-interaction
+
+      - name: Lint (ruff)
+        working-directory: _merged
+        run: poetry run ruff check toolbox/
+
+      - name: Format check (ruff)
+        working-directory: _merged
+        run: poetry run ruff format --check toolbox/
+
+  frontend:
+    name: Frontend (TypeCheck + Build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout submodules
+        env:
+          GH_TOKEN: ${{ secrets.CORE_TOKEN }}
+        run: |
+          git config --global url."https://${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+
+      - name: Prepare merged frontend
+        run: |
+          cp -r core/frontend _merged_frontend
+          cp -r frontend/src/* _merged_frontend/src/
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        working-directory: _merged_frontend
+        run: npm install
+
+      - name: TypeScript check
+        working-directory: _merged_frontend
+        run: npx tsc --noEmit
+
+      - name: Build
+        working-directory: _merged_frontend
+        run: npm run build

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Environment
+.env
+.env.docker
+
+# IDE
+.vscode/
+.idea/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Testing
+.pytest_cache/
+.coverage
+
+# Docker
+docker-compose.override.yml
+
+# SSL
+certs/
+
+# OS
+.DS_Store
+
+# CI
+_merged/
+_merged_frontend/
+
+# Uploads
+uploads/
